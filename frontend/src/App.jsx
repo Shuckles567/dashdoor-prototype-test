@@ -43,13 +43,13 @@ function Footer() {
 	);
 }
 
-function AdminAccess({ authReady, user, children }) {
+function AdminAccess({ isDemo, authReady, user, children }) {
 	const location = useLocation();
-	if (!authReady) {
+	if (!isDemo && !authReady) {
 		return <div className="page-container route-loading"><LoaderCircle className="spin" size={26} /><span>Checking admin access</span></div>;
 	}
-	if (!user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
-	if (user.role !== "admin") {
+	if (!isDemo && !user) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
+	if (!isDemo && user?.role !== "admin") {
 		return (
 			<div className="page-container access-denied">
 				<LockKeyhole size={32} />
@@ -174,11 +174,12 @@ function App() {
 	}, [cart, catalog, location.pathname]);
 
 	useEffect(() => {
-		if (location.pathname !== "/admin" || !authReady || user?.role !== "admin") return undefined;
+		if (location.pathname !== "/admin") return undefined;
 		if (IS_DEMO) {
 			setAnalytics(createDemoAnalytics(catalog));
 			return undefined;
 		}
+		if (user?.role !== "admin") return undefined;
 		let active = true;
 		Promise.allSettled([storefrontApi.getAnalytics(), storefrontApi.getGiftCards()]).then(([analyticsResult, cardsResult]) => {
 			if (!active) return;
@@ -187,7 +188,7 @@ function App() {
 			if (cardsResult.status === "fulfilled") setGiftCards(cardsResult.value?.giftCards || cardsResult.value || []);
 		});
 		return () => { active = false; };
-	}, [authReady, catalog, location.pathname, notify, user]);
+	}, [catalog, location.pathname, notify, user]);
 
 	const cartCount = useMemo(() => cart.reduce((sum, item) => sum + item.quantity, 0), [cart]);
 
@@ -451,7 +452,7 @@ function App() {
 		setGiftCard(null);
 	};
 
-	const showAdmin = authReady && user?.role === "admin";
+	const showAdmin = IS_DEMO || user?.role === "admin";
 
 	return (
 		<div className="app-shell">
@@ -466,7 +467,7 @@ function App() {
 					<Route path="/cart" element={<CartPage cart={cart} recommendations={recommendations} coupon={coupon} giftCard={giftCard} onUpdateQuantity={updateQuantity} onRemove={removeFromCart} onApplyCoupon={applyCoupon} onApplyGiftCard={applyGiftCard} onCheckout={checkout} onAdd={addToCart} isCheckingOut={isCheckingOut} />} />
 					<Route path="/login" element={<AuthPage mode="login" onAuthenticate={authenticate} />} />
 					<Route path="/signup" element={<AuthPage mode="signup" onAuthenticate={authenticate} />} />
-					<Route path="/admin" element={<AdminAccess authReady={authReady} user={user}><AdminPage products={catalog} onCreateProduct={createProduct} onDeleteProduct={deleteProduct} onToggleFeatured={toggleFeaturedProduct} analytics={analytics} onIssueGiftCard={issueGiftCard} giftCards={giftCards} isLive={!IS_DEMO} /></AdminAccess>} />
+					<Route path="/admin" element={<AdminAccess isDemo={IS_DEMO} authReady={authReady} user={user}><AdminPage products={catalog} onCreateProduct={createProduct} onDeleteProduct={deleteProduct} onToggleFeatured={toggleFeaturedProduct} analytics={analytics} onIssueGiftCard={issueGiftCard} giftCards={giftCards} isLive={!IS_DEMO} /></AdminAccess>} />
 					<Route path="/purchase-success" element={<OrderStatusPage status="success" onVerified={paymentVerified} isDemo={IS_DEMO} />} />
 					<Route path="/purchase-cancel" element={<OrderStatusPage status="cancel" isDemo={IS_DEMO} />} />
 					<Route path="*" element={<NotFoundPage />} />
